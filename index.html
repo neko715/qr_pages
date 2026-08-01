@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>HTML フレーム</title>
+<meta name="theme-color" content="#0F2A4A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --navy:#0F2A4A;
+    --navy-deep:#0A1F38;
+    --grid:rgba(255,255,255,0.07);
+    --paper:#EFE9DA;
+    --chalk:#F2EFE6;
+    --pencil:#F4C430;
+    --pencil-dim:#B98F1B;
+    --danger:#E0644A;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%; width:100%;
+    background:var(--navy);
+    overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color:var(--chalk);
+  }
+
+  /* ---------- Upload screen ---------- */
+  #upload-screen{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      var(--navy);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .drop-wrap{
+    position:relative;
+    width:min(88vw, 420px);
+    padding:44px 28px;
+    text-align:center;
+  }
+  .corner{
+    position:absolute;
+    width:28px; height:28px;
+    border:3px solid var(--pencil);
+    transition:transform .25s ease, border-color .25s ease;
+  }
+  .corner.tl{ top:0; left:0; border-right:none; border-bottom:none; }
+  .corner.tr{ top:0; right:0; border-left:none; border-bottom:none; }
+  .corner.bl{ bottom:0; left:0; border-right:none; border-top:none; }
+  .corner.br{ bottom:0; right:0; border-left:none; border-top:none; }
+  .drop-wrap.dragging .corner{ transform:scale(1.12); border-color:var(--chalk); }
+
+  .eyebrow{
+    font-family:"SFMono-Regular",Menlo,Consolas,monospace;
+    letter-spacing:.18em;
+    font-size:11px;
+    color:var(--pencil);
+    text-transform:uppercase;
+    margin:0 0 14px;
+  }
+  h1{
+    font-size:23px;
+    line-height:1.35;
+    font-weight:600;
+    margin:0 0 10px;
+    color:var(--chalk);
+  }
+  p.sub{
+    font-size:13.5px;
+    line-height:1.6;
+    color:rgba(242,239,230,0.6);
+    margin:0 0 28px;
+  }
+  #file-input{ display:none; }
+  .pick-btn{
+    appearance:none; border:none;
+    background:var(--pencil);
+    color:var(--navy-deep);
+    font-weight:700;
+    font-size:15px;
+    padding:14px 30px;
+    border-radius:3px;
+    cursor:pointer;
+    font-family:inherit;
+    letter-spacing:.01em;
+  }
+  .pick-btn:active{ background:var(--pencil-dim); }
+  .hint{
+    margin-top:16px;
+    font-size:11.5px;
+    font-family:"SFMono-Regular",Menlo,Consolas,monospace;
+    color:rgba(242,239,230,0.38);
+    letter-spacing:.02em;
+  }
+  .err{
+    margin-top:14px;
+    font-size:13px;
+    color:var(--danger);
+    display:none;
+  }
+  .text-toggle-btn{
+    appearance:none;
+    display:block;
+    margin:18px auto 0;
+    border:1px solid rgba(244,196,48,0.45);
+    background:transparent;
+    color:var(--pencil);
+    font-size:13px;
+    font-weight:600;
+    padding:10px 22px;
+    border-radius:3px;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .text-toggle-btn:active{ background:rgba(244,196,48,0.12); }
+
+  /* ---------- Text input screen ---------- */
+  #text-input-screen{
+    position:fixed; inset:0;
+    display:none;
+    align-items:center; justify-content:center;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      var(--navy);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    z-index:15;
+  }
+  .text-input-wrap{
+    width:min(92vw, 560px);
+    height:min(78vh, 640px);
+    display:flex;
+    flex-direction:column;
+    padding:20px;
+  }
+  #html-textarea{
+    flex:1;
+    width:100%;
+    margin-top:10px;
+    resize:none;
+    background:rgba(0,0,0,0.28);
+    border:1px solid rgba(244,196,48,0.3);
+    border-radius:3px;
+    color:var(--chalk);
+    font-family:"SFMono-Regular",Menlo,Consolas,monospace;
+    font-size:13px;
+    line-height:1.5;
+    padding:14px;
+    outline:none;
+  }
+  #html-textarea:focus{ border-color:var(--pencil); }
+  .text-input-row{
+    display:flex;
+    gap:10px;
+    margin-top:14px;
+  }
+  .text-input-row .pick-btn, .text-input-row .ghost-btn{
+    flex:1;
+    text-align:center;
+  }
+  .ghost-btn{
+    appearance:none;
+    border:1px solid rgba(242,239,230,0.25);
+    background:transparent;
+    color:var(--chalk);
+    font-size:15px;
+    font-weight:600;
+    padding:14px 0;
+    border-radius:3px;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .ghost-btn:active{ background:rgba(255,255,255,0.06); }
+
+  /* ---------- Viewer screen ---------- */
+  #viewer-screen{
+    position:fixed; inset:0;
+    display:none;
+    background:#000;
+  }
+  #viewer-frame{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    border:none;
+    background:#fff;
+  }
+  #exit-btn{
+    position:fixed;
+    top:calc(env(safe-area-inset-top) + 10px);
+    right:calc(env(safe-area-inset-right) + 10px);
+    width:34px; height:34px;
+    border-radius:50%;
+    border:none;
+    background:rgba(15,42,74,0.35);
+    color:rgba(242,239,230,0.65);
+    font-size:15px;
+    line-height:34px;
+    text-align:center;
+    padding:0;
+    z-index:10;
+    font-family:monospace;
+  }
+  #exit-btn:active{ background:rgba(15,42,74,0.65); }
+
+  #confirm-overlay{
+    position:fixed; inset:0;
+    background:rgba(10,31,56,0.92);
+    display:none;
+    align-items:center; justify-content:center;
+    z-index:20;
+    padding:24px;
+  }
+  .confirm-card{
+    background:var(--navy);
+    border:1px solid rgba(244,196,48,0.35);
+    border-radius:4px;
+    padding:26px 22px;
+    width:min(84vw, 340px);
+    text-align:center;
+  }
+  .confirm-card p{ font-size:14px; line-height:1.6; margin:0 0 20px; color:var(--chalk); }
+  .confirm-row{ display:flex; gap:10px; }
+  .confirm-row button{
+    flex:1; padding:12px 0; border:none; border-radius:3px;
+    font-size:14px; font-weight:600; font-family:inherit; cursor:pointer;
+  }
+  #confirm-cancel{ background:rgba(255,255,255,0.08); color:var(--chalk); }
+  #confirm-yes{ background:var(--danger); color:#fff; }
+</style>
+</head>
+<body>
+
+  <div id="upload-screen">
+    <div class="drop-wrap" id="drop-wrap">
+      <span class="corner tl"></span>
+      <span class="corner tr"></span>
+      <span class="corner bl"></span>
+      <span class="corner br"></span>
+      <p class="eyebrow">HTML FRAME · 全画面表示</p>
+      <h1>HTMLファイルを<br>選んでください</h1>
+      <p class="sub">テキストとして読み込んだ内容を、そのまま全画面に表示します。表示はアプリを終了するまで保持されます。</p>
+      <button class="pick-btn" id="pick-btn">ファイルを選ぶ</button>
+      <input type="file" id="file-input" accept=".html,.htm,text/html">
+      <p class="hint">またはこの枠内にファイルをドロップ</p>
+
+      <button class="text-toggle-btn" id="text-toggle-btn">テキストでアップロード</button>
+
+      <p class="err" id="err-msg">読み込みに失敗しました。もう一度お試しください。</p>
+    </div>
+  </div>
+
+  <div id="text-input-screen">
+    <div class="text-input-wrap">
+      <p class="eyebrow">テキストでアップロード</p>
+      <textarea id="html-textarea" placeholder="&lt;html&gt;...&lt;/html&gt;" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+      <div class="text-input-row">
+        <button class="ghost-btn" id="text-cancel-btn">キャンセル</button>
+        <button class="pick-btn" id="text-apply-btn">表示する</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="viewer-screen">
+    <iframe id="viewer-frame" sandbox="allow-scripts allow-forms allow-popups allow-modals allow-same-origin"></iframe>
+    <button id="exit-btn" aria-label="閉じる">✕</button>
+  </div>
+
+  <div id="confirm-overlay">
+    <div class="confirm-card">
+      <p>表示中のHTMLを閉じて、新しいファイルを選びますか？</p>
+      <div class="confirm-row">
+        <button id="confirm-cancel">キャンセル</button>
+        <button id="confirm-yes">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'htmlframe:content';
+
+  const uploadScreen = document.getElementById('upload-screen');
+  const viewerScreen = document.getElementById('viewer-screen');
+  const viewerFrame  = document.getElementById('viewer-frame');
+  const fileInput    = document.getElementById('file-input');
+  const pickBtn      = document.getElementById('pick-btn');
+  const dropWrap     = document.getElementById('drop-wrap');
+  const errMsg       = document.getElementById('err-msg');
+  const exitBtn      = document.getElementById('exit-btn');
+  const confirmOverlay = document.getElementById('confirm-overlay');
+  const confirmYes   = document.getElementById('confirm-yes');
+  const confirmCancel = document.getElementById('confirm-cancel');
+  const textToggleBtn = document.getElementById('text-toggle-btn');
+  const textInputScreen = document.getElementById('text-input-screen');
+  const htmlTextarea = document.getElementById('html-textarea');
+  const textCancelBtn = document.getElementById('text-cancel-btn');
+  const textApplyBtn = document.getElementById('text-apply-btn');
+
+  function showViewer(html){
+    viewerFrame.srcdoc = html;
+    uploadScreen.style.display = 'none';
+    viewerScreen.style.display = 'block';
+  }
+
+  function showUpload(){
+    viewerScreen.style.display = 'none';
+    uploadScreen.style.display = 'flex';
+    errMsg.style.display = 'none';
+  }
+
+  function loadFile(file){
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target.result;
+      try{
+        sessionStorage.setItem(STORAGE_KEY, text);
+      }catch(err){
+        // storage quota issues: still show it for this session even if it can't persist
+      }
+      showViewer(text);
+    };
+    reader.onerror = () => {
+      errMsg.style.display = 'block';
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  // restore on load — persists across reloads/backgrounding,
+  // cleared automatically once the app process/tab is killed (sessionStorage semantics)
+  (function restore(){
+    const saved = sessionStorage.getItem(STORAGE_KEY);
+    if(saved){
+      showViewer(saved);
+    }
+  })();
+
+  pickBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    loadFile(e.target.files[0]);
+    fileInput.value = '';
+  });
+
+  ['dragover','dragenter'].forEach(ev => {
+    dropWrap.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropWrap.classList.add('dragging');
+    });
+  });
+  ['dragleave','drop'].forEach(ev => {
+    dropWrap.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropWrap.classList.remove('dragging');
+    });
+  });
+  dropWrap.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    loadFile(file);
+  });
+
+  textToggleBtn.addEventListener('click', () => {
+    htmlTextarea.value = '';
+    uploadScreen.style.display = 'none';
+    textInputScreen.style.display = 'flex';
+    htmlTextarea.focus();
+  });
+  textCancelBtn.addEventListener('click', () => {
+    textInputScreen.style.display = 'none';
+    uploadScreen.style.display = 'flex';
+  });
+  textApplyBtn.addEventListener('click', () => {
+    const text = htmlTextarea.value;
+    if(!text.trim()){
+      htmlTextarea.focus();
+      return;
+    }
+    try{
+      sessionStorage.setItem(STORAGE_KEY, text);
+    }catch(err){
+      // storage quota issues: still show it for this session even if it can't persist
+    }
+    textInputScreen.style.display = 'none';
+    showViewer(text);
+  });
+
+  exitBtn.addEventListener('click', () => {
+    confirmOverlay.style.display = 'flex';
+  });
+  confirmCancel.addEventListener('click', () => {
+    confirmOverlay.style.display = 'none';
+  });
+  confirmYes.addEventListener('click', () => {
+    sessionStorage.removeItem(STORAGE_KEY);
+    viewerFrame.srcdoc = '';
+    confirmOverlay.style.display = 'none';
+    showUpload();
+  });
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(()=>{});
+    });
+  }
+</script>
+</body>
+</html>
